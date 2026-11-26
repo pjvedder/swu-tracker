@@ -1311,6 +1311,9 @@ function buildReprintMap(cards) {
 }
 
 // ── Merge master + collection ─────────────────────────────────────────────────
+function playsetStatus(owned, goal) {
+  return owned === 0 ? 'Missing' : owned >= goal ? 'Complete' : `${owned}/${goal}`;
+}
 function mergeData(cards, agg) {
   const idx     = buildIndexes(agg);
   const reprints= buildReprintMap(cards);
@@ -1323,7 +1326,7 @@ function mergeData(cards, agg) {
     if (!(nl in firstSetByName) || MAIN_SETS.indexOf(c.set) < MAIN_SETS.indexOf(firstSetByName[nl])) firstSetByName[nl] = c.set;
   }
 
-  return cards.map(c => {
+  const rows = cards.map(c => {
     const s   = c.set;
     const num = (c.number||'').replace(/^0+/,'') || '0';
     const nl  = c.name.toLowerCase();
@@ -1354,17 +1357,30 @@ function mergeData(cards, agg) {
     const isAltArt  = !!reprintOf && ALT_ART_KEYS.has(snum);
     const isReprint = !!reprintOf && !isAltArt;   // alt-art reprints are collected like new cards
 
-    let status;
-    if (owned === 0)       status = 'Missing';
-    else if (owned >= goal) status = 'Complete';
-    else                   status = `${owned}/${goal}`;
+    const status = playsetStatus(owned, goal);
 
-    return { ...c, goal, owned, normCt, foilCt, hasHS, hsCopies, presCopies, opCopies, promoCopies, hasPres,
+    return { ...c, goal, owned, ownedHere: owned, normCt, foilCt, hasHS, hsCopies, presCopies, opCopies, promoCopies, hasPres,
              opNF: opData.nf, opFoil: opData.foil, opNums: opData.nums,
              opFoilNums: opData.foilNums, opSets: opData.opSets, opSetCodes: opData.opSetCodes,
              opSortNum: opData.sortNum ?? 999,
              isReprint, isAltArt, reprintOf, status, numNorm: num };
   });
+
+  // Every printing of a card counts toward one playset: copies of a reprint
+  // (alt art included) complete the original, and the reprint row shows the same
+  // total. Alt-art rows stay their own card to collect, with their own count.
+  const byName = {};
+  for (const r of rows) (byName[r.name.toLowerCase()] = byName[r.name.toLowerCase()] || []).push(r);
+  for (const group of Object.values(byName)) {
+    if (group.length < 2) continue;
+    const all = group.reduce((n, r) => n + r.ownedHere, 0);
+    for (const r of group) {
+      if (r.isAltArt) continue;
+      r.owned  = all;
+      r.status = playsetStatus(all, r.goal);
+    }
+  }
+  return rows;
 }
 
 // ── Apply filters & sort ──────────────────────────────────────────────────────
@@ -1573,7 +1589,7 @@ function renderSummary() {
   const missing  = base.filter(r=>r.status==='Missing').length;
   const notPlayset = base.filter(r=>r.status!=='Complete').length;
   const cardsNeeded = base.reduce((sum,r) => {
-    if (r.status === 'Complete') return sum;
+    if (r.status === 'Complete' || r.isReprint) return sum;   // a reprint's need is on the original
     return sum + (r.goal - Math.min(r.owned, r.goal));
   }, 0);
   const hasHS    = base.filter(r=>r.hasHS).length;
@@ -1710,7 +1726,7 @@ function buildWantList({ premierOnly }) {
   const ownedByName = {};
   for (const r of trackerRows) {
     const k = r.name.toLowerCase();
-    ownedByName[k] = (ownedByName[k] || 0) + (r.owned || 0);
+    ownedByName[k] = (ownedByName[k] || 0) + (r.ownedHere ?? r.owned ?? 0);
   }
   const firstSetOf = {};
   for (const r of trackerRows) {
@@ -2451,7 +2467,9 @@ function describePrices() {
 // Attach price + copies-needed info to every main-set row
 function applyPrices() {
   for (const r of trackerRows) {
-    r.need = r.status === 'Complete' ? 0 : r.goal - Math.min(r.owned, r.goal);
+    // A reprint shares its playset with the original printing, which carries the need,
+    // so the same card is never counted (or bought) twice. Alt-art rows carry their own.
+    r.need = r.isReprint || r.status === 'Complete' ? 0 : r.goal - Math.min(r.owned, r.goal);
     const e = priceIndex && priceIndex[`${r.set}||${parseInt(r.numNorm, 10)}`];
     r.price = e ? e.p : null;
     r.tcgUrl = e ? e.u : '';
@@ -2499,7 +2517,8 @@ function collectionWorth(rows) {
     return e ? e.p : null;
   };
   for (const r of rows) {
-    if (!r.owned) continue;
+    const here = r.ownedHere ?? r.owned;   // copies of this printing only
+    if (!here) continue;
     const base = r.price;
     const parts = [
       [r.normCt || 0,      base],
@@ -2508,7 +2527,7 @@ function collectionWorth(rows) {
       [r.presCopies || 0,  vp('prestige', r) ?? base],
     ];
     const listed = parts.reduce((n, [c]) => n + c, 0);
-    parts.push([Math.max(0, r.owned - listed), base]);   // OP, promo, Showcase copies
+    parts.push([Math.max(0, here - listed), base]);   // OP, promo, Showcase copies
     for (const [copies, price] of parts) {
       if (!copies) continue;
       if (price == null) unpricedCopies += copies; else worth += copies * price;
