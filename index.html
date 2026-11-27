@@ -452,6 +452,11 @@
   .sheet-open-link:hover { background: rgba(46,204,113,.1); }
   #sheet-status { min-height: 1.2em; }
   .sheet-new[hidden], .sheet-open-link[hidden] { display: none; }
+  .cart-modes { display: flex; flex-direction: column; gap: .35rem; border: 1px solid var(--border); border-radius: 4px; padding: .5rem .75rem; }
+  .cart-modes legend { padding: 0 .3rem; color: var(--text-dim); font-size: .75rem; }
+  .cart-modes label { display: flex; gap: .5rem; align-items: baseline; cursor: pointer; font-size: .8rem; }
+  .cart-modes input { accent-color: var(--accent); }
+  .cart-modes small { color: var(--text-dim); font-size: .72rem; }
   .modal-actions .primary { background: var(--accent); border: 1px solid var(--accent); color: #fff; }
   .modal button { font: inherit; font-size: .8rem; padding: .45rem .9rem; border-radius: 4px; cursor: pointer; background: transparent; color: var(--text); border: 1px solid var(--border); }
   .modal button:hover { border-color: var(--accent); }
@@ -593,7 +598,7 @@
       </label>
       <div class="spacer"></div>
  <div class="action-group">
-      <button class="buy-btn" id="buy-btn" type="button" disabled title="Build a TCGplayer Mass Entry list from the cards currently showing">Buy what's showing<span id="buy-total" class="buy-total" hidden></span></button>
+      <button class="buy-btn" id="buy-btn" type="button" disabled title="Build a TCGplayer Mass Entry list">Build cart<span id="buy-total" class="buy-total" hidden></span></button>
       <button class="dl-btn" id="dl-btn" disabled title="Create or update your want list in Google Sheets">Want List ↗</button>
       </div>
     </div>
@@ -653,6 +658,13 @@
 <div class="modal-backdrop" id="buy-modal" hidden>
   <div class="modal" role="dialog" aria-modal="true" aria-labelledby="buy-title">
     <h2 id="buy-title">Buy on TCGplayer</h2>
+    <fieldset class="cart-modes" id="cart-modes">
+      <legend>What goes in the cart</legend>
+      <label><input type="radio" name="cart-mode" value="all"> <span>Everything I'm missing <small>Prestige and Hyperspace you don't have, which also count toward the playset, plus regular copies for whatever's left</small></span></label>
+      <label><input type="radio" name="cart-mode" value="playset"> <span>Just finish playsets <small>Only as many copies as each playset needs, choosing Prestige first, then Hyperspace, then regular</small></span></label>
+      <label><input type="radio" name="cart-mode" value="view"> <span>Only this view <small>Exactly the rows showing in the table, as before</small></span></label>
+    </fieldset>
+    <p class="dim" id="cart-scope"></p>
     <p id="buy-summary"></p>
     <textarea id="buy-list" spellcheck="false" aria-label="Mass Entry list"></textarea>
     <p class="dim">Edit the list if you like. "Open Mass Entry" copies it and opens TCGplayer; if the box there is empty, paste it in. Choose Star Wars: Unlimited as the product line if asked.</p>
@@ -1445,25 +1457,7 @@ function applyFilters() {
   }
   filteredRows = rows;
   currentPage  = 1;
-  const buyBtn = document.getElementById('buy-btn');
-  buyBtn.disabled = specialMode === 'op' || !rows.some(r => r.need > 0);
-  buyBtn.title = specialMode === 'op'
-    ? 'Not available for OP cards yet: TCGplayer lists them as separate promo products'
-    : !rows.some(r => r.need > 0)
-      ? 'Nothing to buy: every card showing is already complete'
-      : 'Build a TCGplayer Mass Entry list from the cards currently showing';
-  // Estimated TCGplayer cost of what's showing, right on the button
-  const totalEl = document.getElementById('buy-total');
-  const buyable = specialMode === 'op' ? [] : rows.filter(r => r.need > 0);
-  if (priceIndex && buyable.length) {
-    const c = costOf(buyable);
-    totalEl.textContent = c.cost > 0 ? `~${money(c.cost)}${c.unpriced ? '+' : ''}` : 'no prices';
-    totalEl.hidden = false;
-    buyBtn.title = `Estimated ${money(c.cost)} at TCGplayer market price for ${c.need.toLocaleString()} cop${c.need === 1 ? 'y' : 'ies'}` +
-      (c.unpriced ? `, plus ${c.unpriced} card${c.unpriced === 1 ? '' : 's'} without a price` : '') + '. Click to build the Mass Entry list.';
-  } else {
-    totalEl.hidden = true;
-  }
+  updateBuyButton();
   renderTable();
   renderPagination();
   updateRowCount();
@@ -2644,33 +2638,129 @@ function addPriceFiles(texts) {
   setStatus(`✓ Added prices for ${n.toLocaleString()} cards.`);
 }
 
-// ── Buy what's showing (TCGplayer Mass Entry) ────────────────────────────────
+// ── Cart: one list across playsets, Hyperspace and Prestige ─────────────────
+// A Prestige or Hyperspace copy also counts toward the card's playset, so the
+// cart buys those first and only adds regular copies for what's still missing.
+//   all     → every Prestige / Hyperspace you don't own, then regular copies to
+//             finish the playset
+//   playset → only as many copies as the playset needs, picking Prestige, then
+//             Hyperspace, then regular
+//   view    → exactly the rows showing in the table (the original behaviour)
+// The Set, Rarity, Search and Max $ filters decide which cards are included.
+const CART_MODE_KEY = 'swuTracker.cartMode.v1';
+let cartMode = (() => { try { return localStorage.getItem(CART_MODE_KEY) || 'all'; } catch (e) { return 'all'; } })();
+
+function cardInScope(r) {
+  return (!filterSets.size || filterSets.has(r.set)) &&
+         (!filterRarities.size || filterRarities.has(r.rarity)) &&
+         (!searchText || r.name.toLowerCase().includes(searchText.toLowerCase()));
+}
+const withinMaxPrice = r => maxPrice === null || (r.price != null && r.price <= maxPrice);
+
+function buildCart(mode = cartMode) {
+  if (mode === 'view') {
+    if (showOPOnly) return [];
+    return filteredRows.filter(r => r.need > 0).map(r => ({ row: r, qty: r.need, kind: r.variantKind || 'regular' }));
+  }
+  const key = r => `${r.set}||${r.name.toLowerCase()}`;
+  const presBy = new Map(prestigeTrackerRows.map(r => [key(r), r]));
+  const hsBy   = new Map(hsTrackerRows.map(r => [key(r), r]));
+  const covered = new Set();
+  const items = [];
+  const want = v => v && !v.owned && withinMaxPrice(v);
+  for (const r of trackerRows) {
+    if (r.isReprint || !cardInScope(r)) continue;   // a reprint's need sits on the original
+    const k = key(r);
+    covered.add(k);
+    let need = r.need || 0;
+    const pres = presBy.get(k), hs = hsBy.get(k);
+    if (mode === 'all') {
+      if (want(pres)) { items.push({ row: pres, qty: 1, kind: 'prestige' }); need--; }
+      if (want(hs))   { items.push({ row: hs,   qty: 1, kind: 'hs' });       need--; }
+    } else {
+      if (need > 0 && want(pres)) { items.push({ row: pres, qty: 1, kind: 'prestige' }); need--; }
+      if (need > 0 && want(hs))   { items.push({ row: hs,   qty: 1, kind: 'hs' });       need--; }
+    }
+    if (need > 0 && withinMaxPrice(r)) items.push({ row: r, qty: need, kind: 'regular' });
+  }
+  if (mode === 'all') {
+    // Prestige / Hyperspace printings with no regular card of their own in that set
+    for (const v of [...prestigeTrackerRows, ...hsTrackerRows]) {
+      if (covered.has(key(v)) || !cardInScope(v) || !want(v)) continue;
+      items.push({ row: v, qty: 1, kind: v.variantKind || (v.isPrestige ? 'prestige' : 'hs') });
+    }
+  }
+  return items;
+}
+function cartCost(items) {
+  let cost = 0, unpriced = 0, copies = 0;
+  for (const { row, qty } of items) {
+    copies += qty;
+    if (row.price == null) unpriced++; else cost += row.price * qty;
+  }
+  return { cost, unpriced, copies };
+}
+function updateBuyButton() {
+  const btn = document.getElementById('buy-btn');
+  const totalEl = document.getElementById('buy-total');
+  const items = buildCart();
+  const viewOP = cartMode === 'view' && showOPOnly;
+  btn.disabled = !items.length;
+  btn.title = viewOP ? 'Not available for OP cards yet: TCGplayer lists them as separate promo products'
+    : !items.length ? 'Nothing to buy for the cards in your current filters'
+    : 'Build a TCGplayer Mass Entry list';
+  if (priceIndex && items.length) {
+    const c = cartCost(items);
+    totalEl.textContent = c.cost > 0 ? `~${money(c.cost)}${c.unpriced ? '+' : ''}` : 'no prices';
+    totalEl.hidden = false;
+    btn.title = `Estimated ${money(c.cost)} at TCGplayer market price for ${c.copies.toLocaleString()} cop${c.copies === 1 ? 'y' : 'ies'}` +
+      (c.unpriced ? `, plus ${c.unpriced} line${c.unpriced === 1 ? '' : 's'} without a price` : '') + '. Click to build the Mass Entry list.';
+  } else {
+    totalEl.hidden = true;
+  }
+}
+
+// ── Buy (TCGplayer Mass Entry) ───────────────────────────────────────────────
 // Mass Entry reads one card per line: "<qty> <name> [<set code>] <number>".
 // If TCGplayer doesn't match lines well, this is the one function to tweak.
-function massEntryLine(r) {
+function massEntryLine(r, qty = r.need) {
   if (r.tcgName) {
     const setPart = r.tcgAbbr ? ` [${r.tcgAbbr}]${r.tcgNum ? ` ${r.tcgNum}` : ''}` : '';
-    return `${r.need} ${r.tcgName}${setPart}`;
+    return `${qty} ${r.tcgName}${setPart}`;
   }
   // No TCGplayer match: best-guess name, tagged so Mass Entry doesn't grab the normal card
   const tag = r.variantKind === 'prestige' ? ' (Prestige)' : r.variantKind === 'hs' ? ' (Hyperspace)' : '';
-  return `${r.need} ${r.name.replace(/, /, ' - ')}${tag}`;
+  return `${qty} ${r.name.replace(/, /, ' - ')}${tag}`;
 }
 
-function openBuyModal() {
-  const rows = filteredRows.filter(r => r.need > 0);
-  if (!rows.length) return;
-  const lines = rows.map(massEntryLine);
-  const copies = rows.reduce((n, r) => n + r.need, 0);
-  const c = costOf(rows);
-  const costText = !priceIndex ? ''
+function renderCart() {
+  document.querySelectorAll('input[name="cart-mode"]').forEach(el => { el.checked = el.value === cartMode; });
+  const items = buildCart();
+  const filters = [filterSets.size ? [...filterSets].join(', ') : 'all sets',
+                   filterRarities.size ? [...filterRarities].join(', ') : null,
+                   searchText ? `"${searchText}"` : null,
+                   maxPrice !== null ? `max ${money(maxPrice)} each` : null].filter(Boolean).join(' · ');
+  document.getElementById('cart-scope').textContent = cartMode === 'view'
+    ? 'Uses the rows showing in the table right now.'
+    : `Uses your current filters: ${filters}.`;
+  const count = k => items.filter(i => i.kind === k).reduce((n, i) => n + i.qty, 0);
+  const c = cartCost(items);
+  const costText = !priceIndex || !items.length ? ''
     : c.cost === 0 ? ' No TCGplayer prices found for these cards.'
-    : ` Estimated ${money(c.cost)} at market price${c.unpriced ? ` (${c.unpriced} card${c.unpriced === 1 ? '' : 's'} without a price)` : ''}.`
-  ;
-  document.getElementById('buy-summary').textContent =
-    `${rows.length.toLocaleString()} card${rows.length === 1 ? '' : 's'}, ${copies.toLocaleString()} cop${copies === 1 ? 'y' : 'ies'} needed.${costText}` +
-    (rows.some(r => r.variantKind) ? ' Prestige and Hyperspace lines use a best-guess TCGplayer name, so check them before checkout.' : '');
-  document.getElementById('buy-list').value = lines.join('\n');
+    : ` Estimated ${money(c.cost)} at market price${c.unpriced ? ` (${c.unpriced} line${c.unpriced === 1 ? '' : 's'} without a price)` : ''}.`;
+  const parts = [['prestige', 'Prestige'], ['hs', 'Hyperspace'], ['regular', 'regular']]
+    .map(([k, label]) => [count(k), label]).filter(([n]) => n).map(([n, label]) => `${n.toLocaleString()} ${label}`);
+  document.getElementById('buy-summary').textContent = !items.length
+    ? 'Nothing to buy for these cards.'
+    : `${c.copies.toLocaleString()} cop${c.copies === 1 ? 'y' : 'ies'}${parts.length > 1 ? ` (${parts.join(', ')})` : ''}.${costText}` +
+      (items.some(i => i.kind !== 'regular' && !i.row.tcgName) ? ' Prestige and Hyperspace lines use a best-guess TCGplayer name, so check them before checkout.' : '');
+  document.getElementById('buy-list').value = items.map(i => massEntryLine(i.row, i.qty)).join('\n');
+  document.getElementById('buy-open').disabled = !items.length;
+  document.getElementById('buy-copy').disabled = !items.length;
+}
+function openBuyModal() {
+  if (!buildCart().length) return;
+  renderCart();
   document.getElementById('buy-modal').hidden = false;
   document.getElementById('buy-open').focus();
 }
@@ -2833,6 +2923,12 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.
 
 document.getElementById('buy-btn').addEventListener('click', openBuyModal);
 document.getElementById('buy-close').addEventListener('click', closeBuyModal);
+document.getElementById('cart-modes').addEventListener('change', e => {
+  if (e.target.name !== 'cart-mode') return;
+  cartMode = e.target.value;
+  try { localStorage.setItem(CART_MODE_KEY, cartMode); } catch (err) {}
+  renderCart(); updateBuyButton();
+});
 document.getElementById('buy-copy').addEventListener('click', e => copyBuyList(e.currentTarget));
 document.getElementById('buy-open').addEventListener('click', e => openMassEntry(e.currentTarget));
 document.getElementById('buy-modal').addEventListener('click', e => { if (e.target.id === 'buy-modal') closeBuyModal(); });
