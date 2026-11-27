@@ -670,8 +670,8 @@
     </fieldset>
     <label class="cart-hs" id="cart-hs-wrap">
       <input type="checkbox" id="cart-hs-on">
-      <span>Fill playsets with Hyperspace when it costs no more than
-        <span class="cart-hs-amt">$<input type="number" id="cart-hs-amt" min="0" step="0.05" value="0.50" aria-label="Most extra per Hyperspace copy"></span>
+      <span>Only use the Hyperspace when it costs no more than
+        <span class="cart-hs-amt">$<input type="number" id="cart-hs-amt" min="0" step="0.05" value="0.50" aria-label="Most extra for the Hyperspace copy"></span>
         over the regular card</span>
     </label>
     <p class="dim" id="cart-scope"></p>
@@ -2659,9 +2659,9 @@ function addPriceFiles(texts) {
 // The Set, Rarity, Search and Max $ filters decide which cards are included.
 const CART_MODE_KEY = 'swuTracker.cartMode.v1';
 let cartMode = (() => { try { return localStorage.getItem(CART_MODE_KEY) || 'all'; } catch (e) { return 'all'; } })();
-// Hyperspace upgrade: when set, playset copies are bought as Hyperspace whenever
-// the Hyperspace costs at most this many dollars more than the regular card.
-// null = off. Saved per browser.
+// Hyperspace price limit for "Just finish playsets": the one Hyperspace copy is
+// only picked when it costs at most this many dollars more than the regular
+// card; otherwise that slot goes to a regular copy. null = off. Saved per browser.
 const CART_HS_KEY = 'swuTracker.cartHsUpgrade.v1';
 let hsUpgrade = (() => {
   try { const v = JSON.parse(localStorage.getItem(CART_HS_KEY) || 'null'); return typeof v === 'number' && v >= 0 ? v : null; }
@@ -2693,19 +2693,16 @@ function buildCart(mode = cartMode) {
     let need = r.need || 0;
     const pres = presBy.get(k), hs = hsBy.get(k);
     // Is Hyperspace close enough in price to use it for playset copies?
-    const hsCheap = hsUpgrade !== null && hs && hs.price != null && r.price != null &&
-                    hs.price - r.price <= hsUpgrade + 1e-9 && withinMaxPrice(hs);
-    let hsQty = 0;
+    const hsCheap = hsUpgrade === null || (hs && hs.price != null && r.price != null &&
+                    hs.price - r.price <= hsUpgrade + 1e-9);
+    // At most one Prestige and one Hyperspace per card; regular copies fill the rest
     if (mode === 'all') {
       if (want(pres)) { items.push({ row: pres, qty: 1, kind: 'prestige' }); need--; }
-      if (want(hs))   { hsQty = 1; need--; }
+      if (want(hs))   { items.push({ row: hs,   qty: 1, kind: 'hs' });       need--; }
     } else {
-      if (need > 0 && want(pres)) { items.push({ row: pres, qty: 1, kind: 'prestige' }); need--; }
-      // With the price limit on, the Hyperspace is only picked when it's close in price
-      if (need > 0 && want(hs) && (hsUpgrade === null || hsCheap)) { hsQty = 1; need--; }
+      if (need > 0 && want(pres))            { items.push({ row: pres, qty: 1, kind: 'prestige' }); need--; }
+      if (need > 0 && want(hs) && hsCheap)   { items.push({ row: hs,   qty: 1, kind: 'hs' });       need--; }
     }
-    if (need > 0 && hsCheap) { hsQty += need; need = 0; }   // the rest of the playset in Hyperspace
-    if (hsQty) items.push({ row: hs, qty: hsQty, kind: 'hs' });
     if (need > 0 && withinMaxPrice(r)) items.push({ row: r, qty: need, kind: 'regular' });
   }
   if (mode === 'all') {
@@ -2760,7 +2757,7 @@ function massEntryLine(r, qty = r.need) {
 
 function renderCart() {
   document.querySelectorAll('input[name="cart-mode"]').forEach(el => { el.checked = el.value === cartMode; });
-  document.getElementById('cart-hs-wrap').hidden = cartMode === 'view';
+  document.getElementById('cart-hs-wrap').hidden = cartMode !== 'playset';
   document.getElementById('cart-hs-on').checked = hsUpgrade !== null;
   const amtEl = document.getElementById('cart-hs-amt');
   if (hsUpgrade !== null && document.activeElement !== amtEl) amtEl.value = hsUpgrade.toFixed(2);
