@@ -457,6 +457,43 @@
   .cart-modes label { display: flex; gap: .5rem; align-items: baseline; cursor: pointer; font-size: .8rem; }
   .cart-modes input { accent-color: var(--accent); }
   .cart-modes small { color: var(--text-dim); font-size: .72rem; }
+  .orders-btn { background: transparent; border: 1px solid var(--border); color: var(--text-dim); padding: .5rem .9rem; border-radius: 4px; font-family: var(--font-head); font-size: .85rem; cursor: pointer; white-space: nowrap; }
+  .orders-btn:hover:not(:disabled) { border-color: #c9a26b; color: #e8c38f; }
+  .orders-btn:disabled { opacity: .4; cursor: not-allowed; }
+  .orders-btn.has-orders { border-color: #c9a26b; color: #e8c38f; }
+  .orders-count { margin-left: .45rem; padding-left: .45rem; border-left: 1px solid currentColor; font-family: var(--font-mono); font-weight: 700; }
+  .onorder { display: inline-block; margin-left: .35rem; font-size: .68rem; color: #e8c38f; font-family: var(--font-mono); white-space: nowrap; }
+  .order-card { border: 1px solid var(--border); border-radius: 4px; padding: .5rem .75rem; display: flex; flex-direction: column; gap: .35rem; }
+  .order-head { display: flex; gap: .5rem; align-items: center; flex-wrap: wrap; font-size: .8rem; }
+  .order-head b { font-family: var(--font-head); font-size: .9rem; }
+  .order-head .dim { color: var(--text-dim); font-family: var(--font-mono); font-size: .72rem; }
+  .order-head .spacer { flex: 1; }
+  .order-lines { margin: 0; padding-left: 1.1rem; font-family: var(--font-mono); font-size: .72rem; color: var(--text-dim); max-height: 160px; overflow: auto; }
+  .order-card summary, .orders-add summary { cursor: pointer; font-size: .78rem; color: var(--text-dim); }
+  .orders-add { display: flex; flex-direction: column; gap: .5rem; }
+  .orders-add textarea { min-height: 120px; }
+  .orders-add input[type=text] { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: .4rem .5rem; font: inherit; font-size: .8rem; width: 100%; box-sizing: border-box; margin-bottom: .5rem; }
+  .orders-pane { display: flex; flex-direction: column; gap: .6rem; min-height: 0; overflow: auto; }
+  .orders-pane[hidden] { display: none; }
+  .oe-text { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: .45rem .6rem; font: inherit; font-size: .8rem; width: 100%; box-sizing: border-box; }
+  .oe-results { display: flex; flex-direction: column; gap: 2px; margin-top: 4px; max-height: 180px; overflow: auto; }
+  .oe-results .oe-hit { text-align: left; display: flex; gap: .45rem; align-items: center; border-color: transparent; padding: .3rem .5rem; }
+  .oe-results .oe-hit:hover { background: rgba(61,127,255,.08); }
+  .oe-table-wrap { max-height: 260px; overflow: auto; border: 1px solid var(--border); border-radius: 4px; }
+  .oe-table { width: 100%; border-collapse: collapse; font-size: .78rem; }
+  .oe-table th { position: sticky; top: 0; background: var(--surface2, #1a1f2e); text-align: left; font-family: var(--font-mono); font-size: .65rem; text-transform: uppercase; color: var(--text-dim); padding: .35rem .5rem; }
+  .oe-table td { padding: .3rem .5rem; border-top: 1px solid rgba(37,45,69,.5); }
+  .oe-table td.dim, .oe-table .dim { color: var(--text-dim); }
+  .oe-table select, .oe-table input { background: var(--bg); color: var(--text); border: 1px solid var(--border); border-radius: 4px; padding: 2px 4px; font: inherit; font-size: .78rem; }
+  .oe-table input { width: 3.5rem; }
+  .oe-table .oe-del { padding: 2px 7px; }
+  .tcg-preview { display: flex; flex-direction: column; gap: .4rem; }
+  .tcg-order { border: 1px solid var(--border); border-radius: 4px; padding: .4rem .6rem; font-size: .78rem; }
+  .tcg-order label { display: flex; gap: .5rem; align-items: baseline; cursor: pointer; }
+  .tcg-order input { accent-color: var(--accent); }
+  .tcg-order .dim { color: var(--text-dim); }
+  .tcg-order ul { margin: .25rem 0 0; padding-left: 1.4rem; font-family: var(--font-mono); font-size: .7rem; color: var(--text-dim); }
+  #orders-list { display: flex; flex-direction: column; gap: .5rem; overflow: auto; }
   .cart-hs { display: flex; gap: .5rem; align-items: center; font-size: .8rem; cursor: pointer; }
   .cart-hs[hidden] { display: none; }
   .cart-hs input[type=checkbox] { accent-color: var(--accent); }
@@ -602,6 +639,7 @@
       </label>
       <div class="spacer"></div>
  <div class="action-group">
+      <button class="orders-btn" id="orders-btn" type="button" disabled title="Cards you've ordered but haven't received yet">📦 On order<span id="orders-count" class="orders-count" hidden></span></button>
       <button class="buy-btn" id="buy-btn" type="button" disabled title="Build a TCGplayer Mass Entry list">Build cart<span id="buy-total" class="buy-total" hidden></span></button>
       <button class="dl-btn" id="dl-btn" disabled title="Create or update your want list in Google Sheets">Want List ↗</button>
       </div>
@@ -681,7 +719,58 @@
     <div class="modal-actions">
       <button type="button" id="buy-close">Close</button>
       <button type="button" id="buy-copy">Copy list</button>
+      <button type="button" id="buy-ordered" title="Turn this cart into an order you can adjust, so its cards count as yours until they arrive">Save as order…</button>
       <button type="button" id="buy-open" class="primary">Open Mass Entry</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="orders-modal" hidden>
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="orders-title">
+    <h2 id="orders-title">On order</h2>
+    <div id="orders-view" class="orders-pane">
+      <p class="dim">Cards you've bought but haven't received. They count toward your playsets, Hyperspace and Prestige, so a new cart won't buy them again. They are not added to your SWUDB collection: once a package arrives, add the cards on swudb.com, upload your new export here, and mark the order as arrived.</p>
+      <label class="cart-hs"><input type="checkbox" id="orders-count-on"> <span>Count cards on order as owned</span></label>
+      <div id="orders-list"></div>
+      <details class="orders-add" id="tcg-import">
+        <summary>Import orders from TCGplayer</summary>
+        <p class="dim">On TCGplayer, open <a href="https://store.tcgplayer.com/myaccount/orderhistory" target="_blank" rel="noopener">Order History</a>, press <b>Ctrl+A</b> then <b>Ctrl+C</b> (Mac: <b>⌘A</b>, <b>⌘C</b>), and paste it here. Only the card names, sets, versions and quantities are read; nothing else from the page is kept.</p>
+        <textarea id="tcg-paste" spellcheck="false" aria-label="TCGplayer order history"></textarea>
+        <div id="tcg-preview" class="tcg-preview"></div>
+        <div class="modal-actions">
+          <button type="button" id="tcg-read">Read orders</button>
+          <button type="button" id="tcg-add" class="primary" hidden>Add selected orders</button>
+        </div>
+      </details>
+      <div class="modal-actions">
+        <button type="button" id="orders-close">Close</button>
+        <button type="button" id="orders-new" class="primary">New order</button>
+      </div>
+    </div>
+    <div id="order-editor" class="orders-pane" hidden>
+      <input type="text" id="oe-label" class="oe-text" placeholder="Order name (optional), e.g. TCGplayer 11/27">
+      <div class="oe-search">
+        <input type="search" id="oe-search" class="oe-text" placeholder="Find a card to add, e.g. Grogu" autocomplete="off" aria-label="Find a card">
+        <div id="oe-results" class="oe-results"></div>
+      </div>
+      <div class="oe-table-wrap">
+        <table class="oe-table">
+          <thead><tr><th>Set</th><th>#</th><th>Card</th><th>Version</th><th>Qty</th><th>Price</th><th></th></tr></thead>
+          <tbody id="oe-lines"></tbody>
+        </table>
+      </div>
+      <p id="oe-total" class="dim"></p>
+      <details class="orders-add">
+        <summary>Paste a list instead</summary>
+        <p class="dim">One card per line, like <code>2 Card Name, Subtitle</code>. Add <code>(Hyperspace)</code>, <code>(Prestige)</code> or <code>(Foil)</code> for those versions and <code>[SET]</code> to pick the set. Lists from the cart work as they are.</p>
+        <textarea id="oe-paste" spellcheck="false" aria-label="Cards to add"></textarea>
+        <p id="oe-paste-msg" class="dim"></p>
+        <div class="modal-actions"><button type="button" id="oe-paste-add">Add these cards</button></div>
+      </details>
+      <div class="modal-actions">
+        <button type="button" id="oe-cancel">Cancel</button>
+        <button type="button" id="oe-save" class="primary">Save order</button>
+      </div>
     </div>
   </div>
 </div>
@@ -798,6 +887,7 @@ let filterRarities = new Set();
 let showReprints = false, showOPOnly = false, showPrestigeOnly = false, showHSOnly = false;
 let currentPage = 1;
 let maxPrice = null;
+let baseAgg = null, lastMainResult = null, lastOPMaster = null;   // kept so orders can re-merge without refetching
 const PAGE_SIZE = 200;
 
 // ── Card image URL ────────────────────────────────────────────────────────────
@@ -1541,7 +1631,7 @@ function renderTable() {
       <td style="color:var(--text-dim);font-size:.75rem">${r.type}</td>
       <td class="${rarityClass(r.rarity)}" title="${r.rarity}">${rarityAbbr(r.rarity)}</td>
       <td class="num-col">${r.goal}</td>
-      <td class="num-col" style="color:${r.owned>=r.goal?'var(--green)':r.owned>0?'var(--yellow)':'var(--red)'}">${r.owned}</td>
+      <td class="num-col" style="color:${r.owned>=r.goal?'var(--green)':r.owned>0?'var(--yellow)':'var(--red)'}">${r.owned}${(() => { const n = onOrderFor(r); return n ? `<span class="onorder" title="${n} of these on order (not in your collection yet)">📦${n}</span>` : ''; })()}</td>
       <td><span class="badge ${statusCls}">${statusLabel}</span></td>
       <td class="price-col">${priceCell(r)}</td>
       <td class="num-col">${r.normCt||''}</td>
@@ -2648,6 +2738,375 @@ function addPriceFiles(texts) {
   setStatus(`✓ Added prices for ${n.toLocaleString()} cards.`);
 }
 
+// ── Orders: cards bought but not received yet ────────────────────────────────
+// Saved in this browser. While "count as owned" is on, their copies are added to
+// the collection data (not to your SWUDB collection), so stats, the cart and the
+// want list treat them as yours. Each line: set, number, version, name, qty.
+//   vt: 'Normal' | 'Foil' | 'Hyperspace' | 'Prestige' (same names as SWUDB exports)
+const ORDERS_KEY = 'swuTracker.orders.v1';
+const ORDERS_ON_KEY = 'swuTracker.ordersCount.v1';
+const VT_LABEL = { Normal: 'Regular', Foil: 'Foil', Hyperspace: 'Hyperspace', Prestige: 'Prestige' };
+let orders = (() => { try { return JSON.parse(localStorage.getItem(ORDERS_KEY) || '[]'); } catch (e) { return []; } })();
+let countOrders = (() => { try { return localStorage.getItem(ORDERS_ON_KEY) !== 'false'; } catch (e) { return true; } })();
+let pendingIdx = {};   // R||set||num, F/H/P||set||name → copies on order
+
+function saveOrders() {
+  try { localStorage.setItem(ORDERS_KEY, JSON.stringify(orders)); localStorage.setItem(ORDERS_ON_KEY, String(countOrders)); } catch (e) {}
+}
+function orderLineFor(row, qty) {
+  const vt = row.isHS ? 'Hyperspace' : row.isPrestige ? 'Prestige' : 'Normal';
+  const num = String(row.isHS || row.isPrestige ? row.numInt : (row.numNorm || parseInt(row.number, 10)));
+  return { set: row.set, num, vt, name: row.name, qty };
+}
+function lineText(l) {
+  return `${l.qty} ${l.name}${l.vt !== 'Normal' ? ` (${VT_LABEL[l.vt] || l.vt})` : ''} [${l.set}]`;
+}
+function buildPendingIdx() {
+  pendingIdx = {};
+  if (!countOrders) return;
+  for (const o of orders) for (const l of o.lines) {
+    const nl = l.name.toLowerCase();
+    const k = l.vt === 'Hyperspace' ? `H||${l.set}||${nl}`
+            : l.vt === 'Prestige'   ? `P||${l.set}||${nl}`
+            : l.vt === 'Foil'       ? `F||${l.set}||${nl}`
+            : `R||${l.set}||${l.num}`;
+    pendingIdx[k] = (pendingIdx[k] || 0) + l.qty;
+  }
+}
+function aggWithOrders(agg) {
+  if (!countOrders || !orders.length) return agg;
+  const out = {};
+  for (const [k, v] of Object.entries(agg)) out[k] = { ...v };
+  for (const o of orders) for (const l of o.lines) {
+    const k = `${l.set}||${l.num}||${l.vt}`;
+    if (!out[k]) out[k] = { set: l.set, num: l.num, vt: l.vt, name: l.name, rarity: '', count: 0, stamps: new Set() };
+    out[k].count += l.qty;
+  }
+  return out;
+}
+// Copies on order that count toward this row (regular rows include their Foil / Hyperspace / Prestige)
+function onOrderFor(r) {
+  const nl = r.name.toLowerCase();
+  if (r.isHS) return pendingIdx[`H||${r.set}||${nl}`] || 0;
+  if (r.isPrestige) return pendingIdx[`P||${r.set}||${nl}`] || 0;
+  if (r.opSet) return 0;
+  return (pendingIdx[`R||${r.set}||${r.numNorm}`] || 0) + (pendingIdx[`F||${r.set}||${nl}`] || 0) +
+         (pendingIdx[`H||${r.set}||${nl}`] || 0) + (pendingIdx[`P||${r.set}||${nl}`] || 0);
+}
+function rebuildRows() {
+  if (!baseAgg || !lastMainResult) return;
+  const agg = aggWithOrders(baseAgg);
+  buildPendingIdx();
+  trackerRows         = mergeData(masterCards, agg);
+  opTrackerRows       = buildOPTrackerRows(agg, lastOPMaster);
+  prestigeTrackerRows = buildPrestigeTrackerRows(lastMainResult.prestigeCards, agg);
+  hsTrackerRows       = buildHSTrackerRows(lastMainResult.hsCards, agg);
+  filteredRows        = [...trackerRows];
+  applyPrices();
+  renderSummary();
+  applyFilters();
+  updateOrdersButton();
+}
+function updateOrdersButton() {
+  const btn = document.getElementById('orders-btn');
+  const n = orders.reduce((t, o) => t + o.lines.reduce((u, l) => u + l.qty, 0), 0);
+  btn.disabled = !trackerRows.length;
+  btn.classList.toggle('has-orders', !!orders.length);
+  const c = document.getElementById('orders-count');
+  c.hidden = !n; c.textContent = n.toLocaleString();
+  btn.title = orders.length ? `${n.toLocaleString()} card${n === 1 ? '' : 's'} on order${countOrders ? ', counted as owned' : ' (not counted right now)'}` : "Cards you've ordered but haven't received yet";
+}
+
+// Which versions of a card can be ordered, and what each costs
+function cardVersions(set, name) {
+  const nl = name.toLowerCase();
+  const reg  = trackerRows.find(r => r.set === set && r.name.toLowerCase() === nl);
+  const hs   = hsTrackerRows.find(r => r.set === set && r.name.toLowerCase() === nl);
+  const pres = prestigeTrackerRows.find(r => r.set === set && r.name.toLowerCase() === nl);
+  const cfg  = SETS.find(x => x.code === set);
+  const out = [];
+  if (reg) out.push({ vt: 'Normal', num: String(reg.numNorm), row: reg });
+  if (reg && cfg && cfg.foil !== 'none') out.push({ vt: 'Foil', num: String(reg.numNorm), row: reg });
+  if (hs) out.push({ vt: 'Hyperspace', num: String(hs.numInt), row: hs });
+  if (pres) out.push({ vt: 'Prestige', num: String(pres.numInt), row: pres });
+  return out;
+}
+function linePrice(l) {
+  const v = cardVersions(l.set, l.name).find(x => x.vt === l.vt);
+  if (!v) return null;
+  if (l.vt === 'Foil') {
+    const e = priceIndex && priceIndex[`F||${l.set}||${normName(l.name)}||foil`];
+    return e ? e.p : null;
+  }
+  return v.row.price ?? null;
+}
+const orderCost = lines => lines.reduce((t, l) => { const p = linePrice(l); return t + (p != null ? p * l.qty : 0); }, 0);
+
+// Turn pasted lines ("2 Name - Subtitle [SET] 123", "2 Name, Subtitle (Hyperspace)") into order lines
+function parseOrderText(text) {
+  const norm = t => t.toLowerCase().replace(/\s+/g, ' ').trim();
+  const byLine = new Map(), byName = new Map();
+  const add = (map, k, r) => { if (k && !map.has(k)) map.set(k, r); };
+  const all = [...trackerRows.filter(r => !r.isReprint), ...trackerRows.filter(r => r.isReprint), ...hsTrackerRows, ...prestigeTrackerRows];
+  for (const r of all) {
+    add(byLine, norm(massEntryLine(r, 1).replace(/^1 /, '')), r);
+    add(byLine, norm(lineText({ ...orderLineFor(r, 1) }).replace(/^1 /, '')), r);
+    if (!r.isHS && !r.isPrestige) {
+      add(byName, norm(r.name), r);
+      add(byName, norm(r.name.replace(/, /, ' - ')), r);
+    }
+  }
+  const lines = [], unmatched = [];
+  for (const raw of text.split('\n')) {
+    const t = raw.trim();
+    if (!t) continue;
+    const m = t.match(/^(\d+)\s*x?\s+(.+)$/i);
+    const qty = m ? parseInt(m[1], 10) : 1;
+    let rest = norm(m ? m[2] : t);
+    let row = byLine.get(rest) || byName.get(rest);
+    let vt = null;
+    if (!row) {   // "(Hyperspace)" / "(Prestige)" / "(Foil)" after the name, with or without a [SET] tag
+      const tag = rest.match(/^(.*?) \((hyperspace|prestige|foil|regular)\)(?: \[([a-z0-9]+)\])?.*$/);
+      const base = tag ? tag[1] : rest.replace(/\s*\[[^\]]*\].*$/, '');
+      const setTag = tag ? tag[3] : (rest.match(/\[([a-z0-9]+)\]/) || [])[1];
+      const kind = tag ? tag[2] : null;
+      const list = kind === 'hyperspace' ? hsTrackerRows : kind === 'prestige' ? prestigeTrackerRows : trackerRows;
+      const hit = r => (norm(r.name) === base || norm(r.name.replace(/, /, ' - ')) === base) && (!setTag || r.set.toLowerCase() === setTag);
+      row = list.find(r => hit(r) && !r.isReprint) || list.find(hit);
+      if (kind === 'foil') vt = 'Foil';
+    }
+    if (row && qty > 0) {
+      const l = orderLineFor(row, qty);
+      if (vt) l.vt = vt;
+      lines.push(l);
+    } else unmatched.push(t);
+  }
+  return { lines, unmatched };
+}
+
+// ── Orders window: list of orders + an editor for one order ──────────────────
+let draft = null;   // { id (null for new), label, lines: [...] }
+
+function renderOrders() {
+  document.getElementById('orders-count-on').checked = countOrders;
+  const list = document.getElementById('orders-list');
+  if (!orders.length) { list.innerHTML = '<p class="dim">No orders yet. Click New order and add the cards you bought.</p>'; return; }
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  list.innerHTML = orders.map(o => {
+    const n = o.lines.reduce((t, l) => t + l.qty, 0);
+    const when = new Date(o.placedAt).toLocaleDateString(undefined, { dateStyle: 'medium' });
+    return `<div class="order-card">
+      <div class="order-head">
+        <b>${esc(o.label || `Order of ${when}`)}</b>
+        <span class="dim">${o.label ? when + ' · ' : ''}${n} card${n === 1 ? '' : 's'}${o.cost ? ` · ~${money(o.cost)}` : ''}</span>
+        <span class="spacer"></span>
+        <button type="button" data-edit="${o.id}">Edit</button>
+        <button type="button" data-arrived="${o.id}" title="The cards are here and in your SWUDB collection">Arrived</button>
+        <button type="button" data-cancel="${o.id}" title="Delete this order">Remove</button>
+      </div>
+      <details><summary>Show cards</summary><ul class="order-lines">${o.lines.map(l => `<li>${esc(lineText(l))}</li>`).join('')}</ul></details>
+    </div>`;
+  }).join('');
+}
+function showOrdersView(editor) {
+  document.getElementById('orders-view').hidden = editor;
+  document.getElementById('order-editor').hidden = !editor;
+  document.getElementById('orders-title').textContent = !editor ? 'On order' : draft && draft.id ? 'Edit order' : 'New order';
+}
+function openOrdersModal() {
+  renderOrders();
+  showOrdersView(false);
+  document.getElementById('orders-modal').hidden = false;
+  document.getElementById('orders-new').focus();
+}
+function closeOrdersModal() { draft = null; document.getElementById('orders-modal').hidden = true; document.getElementById('orders-btn').focus(); }
+
+function openOrderEditor(lines = [], label = '', id = null) {
+  draft = { id, label, lines: lines.map(l => ({ ...l })) };
+  if (document.getElementById('orders-modal').hidden) { renderOrders(); document.getElementById('orders-modal').hidden = false; }
+  document.getElementById('oe-label').value = label;
+  document.getElementById('oe-search').value = '';
+  document.getElementById('oe-results').innerHTML = '';
+  document.getElementById('oe-paste').value = '';
+  document.getElementById('oe-paste-msg').textContent = '';
+  showOrdersView(true);
+  renderDraft();
+  document.getElementById('oe-search').focus();
+}
+function addDraftLine(l) {
+  const same = draft.lines.find(x => x.set === l.set && x.name.toLowerCase() === l.name.toLowerCase() && x.vt === l.vt);
+  if (same) same.qty += l.qty; else draft.lines.push({ ...l });
+}
+function renderDraft() {
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+  const body = document.getElementById('oe-lines');
+  body.innerHTML = draft.lines.length ? draft.lines.map((l, i) => {
+    const versions = cardVersions(l.set, l.name);
+    const opts = (versions.length ? versions : [{ vt: l.vt }]).map(v =>
+      `<option value="${v.vt}"${v.vt === l.vt ? ' selected' : ''}>${VT_LABEL[v.vt] || v.vt}</option>`).join('');
+    const p = linePrice(l);
+    return `<tr>
+      <td><span class="set-tag set-${l.set}">${l.set}</span></td>
+      <td class="num-col">${String(l.num).padStart(3, '0')}</td>
+      <td>${esc(l.name)}</td>
+      <td><select data-i="${i}" class="oe-vt" aria-label="Version">${opts}</select></td>
+      <td><input type="number" min="0" step="1" value="${l.qty}" data-i="${i}" class="oe-qty" aria-label="Quantity"></td>
+      <td class="num-col dim">${p != null ? money(p * l.qty) : '—'}</td>
+      <td><button type="button" class="oe-del" data-i="${i}" title="Remove this card" aria-label="Remove">✕</button></td>
+    </tr>`;
+  }).join('') : '<tr><td colspan="7" class="dim">No cards yet. Search above to add the cards you bought.</td></tr>';
+  const n = draft.lines.reduce((t, l) => t + (l.qty || 0), 0);
+  const cost = orderCost(draft.lines);
+  document.getElementById('oe-total').textContent = n ? `${n} card${n === 1 ? '' : 's'}${cost ? ` · about ${money(cost)} at market price` : ''}` : '';
+  document.getElementById('oe-save').disabled = !n;
+}
+function searchCards(q) {
+  const box = document.getElementById('oe-results');
+  q = q.trim().toLowerCase();
+  if (q.length < 2) { box.innerHTML = ''; return; }
+  const rank = Object.fromEntries(MAIN_SETS.map((s, i) => [s, i]));
+  const hits = trackerRows.filter(r => r.name.toLowerCase().includes(q))
+    .sort((a, b) => (a.name.toLowerCase().indexOf(q) - b.name.toLowerCase().indexOf(q)) || a.name.localeCompare(b.name) || (rank[a.set] - rank[b.set]))
+    .slice(0, 12);
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  box.innerHTML = hits.length ? hits.map(r =>
+    `<button type="button" class="oe-hit" data-set="${r.set}" data-num="${r.numNorm}">
+       <span class="set-tag set-${r.set}">${r.set}</span> <span class="dim">${String(r.numNorm).padStart(3, '0')}</span> ${esc(r.name)}
+       <span class="dim">${r.status === 'Complete' ? '✓' : r.status}</span>
+     </button>`).join('') : '<p class="dim">No cards match.</p>';
+}
+function saveDraft() {
+  const lines = draft.lines.filter(l => l.qty > 0).map(({ set, num, vt, name, qty }) => ({ set, num, vt, name, qty }));
+  if (!lines.length) return;
+  const label = document.getElementById('oe-label').value.trim();
+  const cost = orderCost(lines);
+  if (draft.id) {
+    const o = orders.find(x => x.id === draft.id);
+    if (o) Object.assign(o, { label, lines, cost });
+  } else {
+    orders.push({ id: Date.now().toString(36), placedAt: new Date().toISOString(), label, lines, cost });
+  }
+  draft = null;
+  saveOrders(); rebuildRows(); renderOrders(); showOrdersView(false);
+}
+function cartToOrder() {
+  const items = buildCart();
+  closeBuyModal();
+  // Opens the editor with the cart filled in, so it can be changed to match what was actually bought
+  openOrderEditor(items.map(i => orderLineFor(i.row, i.qty)));
+}
+// ── Import from TCGplayer's Order History page (select all, copy, paste) ──────
+// Each order on that page reads: ORDER DATE, the date, ORDER NUMBER, the seller
+// after "SHIPPED AND SOLD BY", then for each item: name (with "(Hyperspace)",
+// "(Prestige)" etc.), set name, "Rarity: …", "Condition: … $price qty".
+const TCG_VARIANT_RE = /\s*\((Hyperspace Foil|Hyperspace|Serialized Prestige|Prestige Foil|Prestige|Foil|Showcase)\)\s*$/i;
+function tcgSetCode(setName) {
+  const k = setName.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const hit = SETS.find(x => x.name.toLowerCase().replace(/[^a-z0-9]/g, '') === k || x.code.toLowerCase() === k);
+  return hit ? hit.code : null;
+}
+function parseTcgOrders(text) {
+  const blocks = text.replace(/\r/g, '').split(/ORDER DATE/).slice(1);
+  const normKey = n => n.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const findRow = (list, set, name) => {
+    const k = normKey(name), k0 = k.replace(/0/g, 'o');
+    return list.find(r => r.set === set && normKey(r.name) === k && !r.isReprint) ||
+           list.find(r => r.set === set && (normKey(r.name) === k || normKey(r.name).replace(/0/g, 'o') === k0));
+  };
+  return blocks.map(block => {
+    const lines = block.split(/[\n\t]/).map(x => x.trim()).filter(Boolean);
+    const flat = lines.join(' ');
+    const dateStr = (flat.match(/([A-Z][a-z]+ \d{1,2}, \d{4})/) || [])[1] || '';
+    const number = (flat.match(/ORDER NUMBER\s+([0-9A-Z]+-[0-9A-Z]+-[0-9A-Z]+)/i) || [])[1] || '';
+    const sellerIdx = lines.findIndex(l => /^SHIPPED AND SOLD BY/i.test(l));
+    const seller = sellerIdx >= 0 ? (lines[sellerIdx].replace(/^SHIPPED AND SOLD BY\s*/i, '') || lines[sellerIdx + 1] || '') : '';
+    const est = (flat.match(/delivery by ([A-Z][a-z]+ \d{1,2}, \d{4})/i) || [])[1] || '';
+    const items = [], skipped = [];
+    lines.forEach((l, i) => {
+      if (!/^Rarity:/i.test(l) || i < 2) return;
+      const rawName = lines[i - 2], setName = lines[i - 1];
+      const tail = lines.slice(i + 1, i + 5).join(' ');
+      const m = tail.match(/Condition:\s*(.*?)\s*\$([\d,.]+)\s+(\d+)/i);
+      const qty = m ? parseInt(m[3], 10) : 1;
+      const cond = m ? m[1] : '';
+      const price = m ? parseFloat(m[2].replace(/,/g, '')) : null;
+      const label = `${qty} ${rawName} [${setName}]`;
+      if (/Rarity:\s*None/i.test(l)) { skipped.push(`${label} (sealed product)`); return; }
+      const set = tcgSetCode(setName);
+      if (!set) { skipped.push(`${label} (not a set this tracker follows)`); return; }
+      const vm = rawName.match(TCG_VARIANT_RE);
+      const variant = vm ? vm[1].toLowerCase() : '';
+      const name = rawName.replace(TCG_VARIANT_RE, '').replace(/\s*\(\d+\)\s*$/, '').replace(/ - /, ', ');
+      const isFoil = /foil/i.test(variant) || /\bfoil\b/i.test(cond);
+      let row = null, vt = 'Normal';
+      if (variant.startsWith('hyperspace')) { row = findRow(hsTrackerRows, set, name); vt = 'Hyperspace'; }
+      else if (variant.includes('prestige')) { row = findRow(prestigeTrackerRows, set, name); vt = 'Prestige'; }
+      else {
+        row = findRow(trackerRows, set, name);
+        const cfg = SETS.find(x => x.code === set);
+        if (variant === 'showcase') vt = 'Showcase';
+        else if (isFoil && cfg && cfg.foil !== 'none') vt = 'Foil';
+      }
+      if (!row) { skipped.push(`${label} (couldn't find this card)`); return; }
+      const line = orderLineFor(row, qty);
+      if (vt === 'Foil' || vt === 'Showcase') line.vt = vt;
+      line.price = price;
+      items.push(line);
+    });
+    return { number, date: dateStr, seller, est, items, skipped };
+  }).filter(o => o.items.length || o.skipped.length);
+}
+let tcgParsed = [];
+function readTcgPaste() {
+  tcgParsed = parseTcgOrders(document.getElementById('tcg-paste').value);
+  const box = document.getElementById('tcg-preview');
+  const addBtn = document.getElementById('tcg-add');
+  if (!tcgParsed.length) {
+    box.innerHTML = '<p class="dim">No orders found. Copy the whole Order History page (Ctrl+A, Ctrl+C) and paste it again.</p>';
+    addBtn.hidden = true; return;
+  }
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  const esc = v => String(v).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+  box.innerHTML = tcgParsed.map((o, i) => {
+    const already = o.number && orders.some(x => x.tcgOrder === o.number);
+    const open = !o.est || new Date(o.est) >= today;
+    const n = o.items.reduce((t, l) => t + l.qty, 0);
+    const checked = !already && open && o.items.length;
+    return `<div class="tcg-order"><label>
+      <input type="checkbox" data-tcg="${i}"${checked ? ' checked' : ''}${already || !o.items.length ? ' disabled' : ''}>
+      <span><b>${esc(o.date || 'Order')}</b> · ${esc(o.seller || 'TCGplayer')} · ${n} card${n === 1 ? '' : 's'}
+        <span class="dim">${already ? '· already added' : o.est ? `· arrives by ${esc(o.est)}` : ''}${o.skipped.length ? ` · ${o.skipped.length} line${o.skipped.length === 1 ? '' : 's'} skipped` : ''}</span></span>
+    </label>${o.skipped.length ? `<ul>${o.skipped.map(x => `<li>${esc(x)}</li>`).join('')}</ul>` : ''}</div>`;
+  }).join('');
+  addBtn.hidden = false;
+}
+function addTcgOrders() {
+  const picked = [...document.querySelectorAll('#tcg-preview input[data-tcg]:checked')].map(el => tcgParsed[+el.dataset.tcg]);
+  if (!picked.length) return;
+  for (const o of picked) {
+    const when = o.date ? new Date(o.date) : new Date();
+    orders.push({
+      id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+      placedAt: (isNaN(when) ? new Date() : when).toISOString(),
+      label: `TCGplayer · ${o.seller || o.number}`,
+      lines: o.items.map(({ set, num, vt, name, qty }) => ({ set, num, vt, name, qty })),
+      cost: o.items.reduce((t, l) => t + (l.price != null ? l.price * l.qty : 0), 0),
+      tcgOrder: o.number,
+    });
+  }
+  saveOrders(); rebuildRows(); renderOrders();
+  document.getElementById('tcg-paste').value = '';
+  document.getElementById('tcg-preview').innerHTML = `<p class="dim">Added ${picked.length} order${picked.length === 1 ? '' : 's'}.</p>`;
+  document.getElementById('tcg-add').hidden = true;
+  tcgParsed = [];
+}
+
+function removeOrder(id, arrived) {
+  if (arrived && !window.confirm('Remove this order? Its cards will stop counting until they are in your SWUDB export, so add them on swudb.com and upload the new export here.')) return;
+  orders = orders.filter(x => x.id !== id);
+  saveOrders(); rebuildRows(); renderOrders();
+}
+
 // ── Cart: one list across playsets, Hyperspace and Prestige ─────────────────
 // A Prestige or Hyperspace copy also counts toward the card's playset, so the
 // cart buys those first and only adds regular copies for what's still missing.
@@ -2727,9 +3186,10 @@ function updateBuyButton() {
   const totalEl = document.getElementById('buy-total');
   const items = buildCart();
   const viewOP = cartMode === 'view' && showOPOnly;
-  btn.disabled = !items.length;
+  // Stays clickable when this choice is empty, so you can switch to another one
+  btn.disabled = !trackerRows.length;
   btn.title = viewOP ? 'Not available for OP cards yet: TCGplayer lists them as separate promo products'
-    : !items.length ? 'Nothing to buy for the cards in your current filters'
+    : !items.length ? 'Nothing to buy with this cart choice and your current filters'
     : 'Build a TCGplayer Mass Entry list';
   if (priceIndex && items.length) {
     const c = cartCost(items);
@@ -2783,9 +3243,9 @@ function renderCart() {
   document.getElementById('buy-list').value = items.map(i => massEntryLine(i.row, i.qty)).join('\n');
   document.getElementById('buy-open').disabled = !items.length;
   document.getElementById('buy-copy').disabled = !items.length;
+  document.getElementById('buy-ordered').disabled = !items.length;
 }
 function openBuyModal() {
-  if (!buildCart().length) return;
   renderCart();
   document.getElementById('buy-modal').hidden = false;
   document.getElementById('buy-open').focus();
@@ -2899,16 +3359,11 @@ async function processCSVText(text) {
     }
     setStatus(`Got ${cards.length.toLocaleString()} base cards. Merging data…`, true);
 
-    masterCards         = cards;
-    trackerRows         = mergeData(cards, agg);
-    opTrackerRows       = buildOPTrackerRows(agg, opMaster);
-    prestigeTrackerRows = buildPrestigeTrackerRows(mainResult.prestigeCards, agg);
-    hsTrackerRows       = buildHSTrackerRows(mainResult.hsCards, agg);
-    filteredRows        = [...trackerRows];
-    applyPrices();
-
-    renderSummary();
-    applyFilters();
+    masterCards    = cards;
+    baseAgg        = agg;
+    lastMainResult = mainResult;
+    lastOPMaster   = opMaster;
+    rebuildRows();
 
     document.getElementById('controls').classList.add('active');
     document.getElementById('table-wrap').classList.add('active');
@@ -2949,6 +3404,54 @@ document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.
 
 document.getElementById('buy-btn').addEventListener('click', openBuyModal);
 document.getElementById('buy-close').addEventListener('click', closeBuyModal);
+document.getElementById('buy-ordered').addEventListener('click', cartToOrder);
+document.getElementById('orders-btn').addEventListener('click', openOrdersModal);
+document.getElementById('orders-close').addEventListener('click', closeOrdersModal);
+document.getElementById('orders-new').addEventListener('click', () => openOrderEditor());
+document.getElementById('oe-cancel').addEventListener('click', () => { draft = null; renderOrders(); showOrdersView(false); });
+document.getElementById('oe-save').addEventListener('click', saveDraft);
+document.getElementById('orders-modal').addEventListener('click', e => {
+  if (e.target.id === 'orders-modal') return closeOrdersModal();
+  const t = e.target.closest('button');
+  if (!t) return;
+  if (t.dataset.edit) { const o = orders.find(x => x.id === t.dataset.edit); if (o) openOrderEditor(o.lines, o.label, o.id); }
+  if (t.dataset.arrived) removeOrder(t.dataset.arrived, true);
+  if (t.dataset.cancel) removeOrder(t.dataset.cancel, false);
+  if (t.classList.contains('oe-hit')) {
+    const r = trackerRows.find(x => x.set === t.dataset.set && String(x.numNorm) === t.dataset.num);
+    if (r) { addDraftLine(orderLineFor(r, 1)); renderDraft(); }
+    const s = document.getElementById('oe-search'); s.value = ''; searchCards(''); s.focus();
+  }
+  if (t.classList.contains('oe-del')) { draft.lines.splice(+t.dataset.i, 1); renderDraft(); }
+});
+document.getElementById('oe-lines').addEventListener('change', e => {
+  const i = +e.target.dataset.i, l = draft && draft.lines[i];
+  if (!l) return;
+  if (e.target.classList.contains('oe-qty')) l.qty = Math.max(0, parseInt(e.target.value, 10) || 0);
+  if (e.target.classList.contains('oe-vt')) {
+    const v = cardVersions(l.set, l.name).find(x => x.vt === e.target.value);
+    if (v) { l.vt = v.vt; l.num = v.num; }
+  }
+  renderDraft();
+});
+document.getElementById('oe-search').addEventListener('input', e => searchCards(e.target.value));
+document.getElementById('oe-search').addEventListener('keydown', e => {
+  if (e.key === 'Enter') { e.preventDefault(); const first = document.querySelector('#oe-results .oe-hit'); if (first) first.click(); }
+});
+document.getElementById('tcg-read').addEventListener('click', readTcgPaste);
+document.getElementById('tcg-add').addEventListener('click', addTcgOrders);
+document.getElementById('orders-count-on').addEventListener('change', e => {
+  countOrders = e.target.checked; saveOrders(); rebuildRows();
+});
+document.getElementById('oe-paste-add').addEventListener('click', () => {
+  const msg = document.getElementById('oe-paste-msg');
+  const { lines, unmatched } = parseOrderText(document.getElementById('oe-paste').value);
+  if (!lines.length) { msg.textContent = unmatched.length ? "Couldn't match any of those lines to a card." : 'Paste the cards first.'; return; }
+  lines.forEach(addDraftLine); renderDraft();
+  document.getElementById('oe-paste').value = '';
+  const n = lines.reduce((t, l) => t + l.qty, 0);
+  msg.textContent = `Added ${n} card${n === 1 ? '' : 's'}.` + (unmatched.length ? ` Couldn't match ${unmatched.length} line${unmatched.length === 1 ? '' : 's'}: ${unmatched.slice(0, 5).join('; ')}${unmatched.length > 5 ? '…' : ''}` : '');
+});
 document.getElementById('cart-modes').addEventListener('change', e => {
   if (e.target.name !== 'cart-mode') return;
   cartMode = e.target.value;
@@ -2969,7 +3472,11 @@ document.getElementById('cart-hs-amt').addEventListener('input', () => {
 document.getElementById('buy-copy').addEventListener('click', e => copyBuyList(e.currentTarget));
 document.getElementById('buy-open').addEventListener('click', e => openMassEntry(e.currentTarget));
 document.getElementById('buy-modal').addEventListener('click', e => { if (e.target.id === 'buy-modal') closeBuyModal(); });
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !document.getElementById('buy-modal').hidden) closeBuyModal(); });
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!document.getElementById('buy-modal').hidden) closeBuyModal();
+  if (!document.getElementById('orders-modal').hidden) closeOrdersModal();
+});
 document.getElementById('price-refresh-btn').addEventListener('click', () => loadPrices({ force: true }));
 document.getElementById('max-price').addEventListener('input', e => {
   const v = parseFloat(e.target.value);
