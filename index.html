@@ -3006,7 +3006,8 @@ function tcgSetCode(setName) {
   return hit ? hit.code : null;
 }
 function parseTcgOrders(text) {
-  const blocks = text.replace(/\r/g, '').split(/ORDER DATE/).slice(1);
+  // Headings are capitals only on screen (CSS); copied text can read "Order Date", so match any case
+  const blocks = text.replace(/\r/g, '').replace(/\u00a0/g, ' ').split(/Order\s+Date/i).slice(1);
   const normKey = n => n.toLowerCase().replace(/[^a-z0-9]/g, '');
   const findRow = (list, set, name) => {
     const k = normKey(name), k0 = k.replace(/0/g, 'o');
